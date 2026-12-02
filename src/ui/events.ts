@@ -389,17 +389,13 @@ export function setupEventHandlers(
       trackElement.classList.add('selected');
     }
     
-    // Create a track name using "Track X" format
-    const trackCount = document.querySelectorAll('.track').length + 1;
-    const trackName = `Track ${trackCount}`;
-    
     trackElement.innerHTML = `
       <div class="track-header">
         <div class="track-controls">
           <button class="mute-button" title="Mute">M</button>
           <button class="solo-button" title="Solo">S</button>
           <button class="effects-button" title="Effects">FX</button>
-          <div class="track-name" title="${trackName}">${trackName}</div>
+          <div class="track-name"></div>
           <button class="delete-track-btn" title="Delete Track">✕</button>
         </div>
         <div class="track-fader">
@@ -410,6 +406,67 @@ export function setupEventHandlers(
       </div>
       <div class="track-clips"></div>
     `;
+
+    const trackNameElement = trackElement.querySelector('.track-name') as HTMLElement | null;
+    if (trackNameElement) {
+      const updateTrackNameDisplay = (name: string) => {
+        trackNameElement.textContent = name;
+        trackNameElement.title = `${name} (Double-click to rename)`;
+      };
+
+      updateTrackNameDisplay(track.name);
+
+      trackNameElement.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+
+        if (trackElement.querySelector('.track-name-input')) {
+          return;
+        }
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'track-name-input';
+        input.value = track.name;
+        input.maxLength = 60;
+        input.setAttribute('aria-label', 'Track name');
+
+        trackNameElement.style.display = 'none';
+        trackNameElement.insertAdjacentElement('afterend', input);
+        input.focus();
+        input.select();
+
+        let finished = false;
+        const finishEditing = (commit: boolean) => {
+          if (finished) return;
+          finished = true;
+
+          if (commit) {
+            const updatedName = trackService.renameTrack(track.id, input.value);
+            if (updatedName) {
+              updateTrackNameDisplay(updatedName);
+            }
+          }
+
+          input.remove();
+          trackNameElement.style.display = '';
+        };
+
+        input.addEventListener('click', (event) => event.stopPropagation());
+        input.addEventListener('dblclick', (event) => event.stopPropagation());
+        input.addEventListener('keyup', (event) => event.stopPropagation());
+        input.addEventListener('keydown', (event) => {
+          event.stopPropagation();
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            finishEditing(true);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            finishEditing(false);
+          }
+        });
+        input.addEventListener('blur', () => finishEditing(true));
+      });
+    }
     
     // Add click event to select this track
     trackElement.addEventListener('click', (e) => {
@@ -1569,6 +1626,15 @@ export function setupEventHandlers(
   // Function to handle keyboard shortcuts
   function setupKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
       // Handle delete key (Delete or Backspace)
       if (e.key === 'Delete' || e.key === 'Backspace') {
         // First priority: If a clip is selected, delete that

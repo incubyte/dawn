@@ -3,7 +3,8 @@ import { AudioClip } from '../models/audio-clip';
 import { Effect } from '../models/effect';
 
 export interface TrackService {
-  addTrack(trackId?: string): AudioTrack;
+  addTrack(trackId?: string, name?: string): AudioTrack;
+  renameTrack(trackId: string, name: string): string | null;
   removeTrack(trackId: string): void;
   addClipToTrack(trackId: string, clip: AudioClip): void;
   removeClipFromTrack(trackId: string, clipId: string): void;
@@ -37,8 +38,19 @@ export function createTrackService(
   }> = new Map();
   
   return {
-    addTrack(trackId?: string): AudioTrack {
+    addTrack(trackId?: string, name?: string): AudioTrack {
       const id = trackId || crypto.randomUUID();
+      const trimmedName = name?.trim();
+      let resolvedName = trimmedName;
+
+      if (!resolvedName) {
+        const existingNames = new Set(Array.from(tracks.values()).map(t => t.name));
+        let trackNumber = tracks.size + 1;
+        while (existingNames.has(`Track ${trackNumber}`)) {
+          trackNumber++;
+        }
+        resolvedName = `Track ${trackNumber}`;
+      }
       
       // Create track gain node
       const gainNode = audioContext.createGain();
@@ -46,6 +58,7 @@ export function createTrackService(
       
       const track: AudioTrack = {
         id,
+        name: resolvedName,
         gainValue: 1,
         clips: [],
         effects: [],
@@ -62,6 +75,31 @@ export function createTrackService(
       }));
       
       return track;
+    },
+
+    renameTrack(trackId: string, name: string): string | null {
+      const track = tracks.get(trackId);
+      if (!track) {
+        console.warn(`Cannot rename track: Track ${trackId} not found`);
+        return null;
+      }
+
+      const trimmedName = name.trim();
+      if (!trimmedName) {
+        return null;
+      }
+
+      if (track.name === trimmedName) {
+        return trimmedName;
+      }
+
+      track.name = trimmedName;
+
+      document.dispatchEvent(new CustomEvent('track:changed', {
+        detail: { type: 'rename', trackId, name: trimmedName }
+      }));
+
+      return trimmedName;
     },
     
     removeTrack(trackId: string): void {
