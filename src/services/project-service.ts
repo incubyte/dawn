@@ -16,6 +16,7 @@ export interface SerializableProject {
 
 export interface SerializableTrack {
   id: string;
+  name?: string;
   gainValue: number;
   muted: boolean;
   solo: boolean;
@@ -116,6 +117,7 @@ export function createProjectService(
       // Create a serializable track
       const serializedTrack: SerializableTrack = {
         id: track.id,
+        name: track.name,
         gainValue: track.gainValue,
         muted: track.muted,
         solo: track.solo,
@@ -272,8 +274,8 @@ export function createProjectService(
         for (const serializedTrack of project.tracks) {
           console.log(`Loading track: ${serializedTrack.id}`);
           
-          // Create a new track with the same ID
-          const track = trackService.addTrack(serializedTrack.id);
+          // Create a new track with the same ID and saved name (if present)
+          const track = trackService.addTrack(serializedTrack.id, serializedTrack.name);
           
           // Apply track settings
           trackService.setTrackVolume(track.id, serializedTrack.gainValue);

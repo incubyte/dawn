@@ -3,6 +3,7 @@ import { Effect } from './effect';
 
 export interface AudioTrack {
   id: string;
+  name: string;
   gainValue: number;
   clips: AudioClip[];
   effects: Effect[];
